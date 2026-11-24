@@ -7,7 +7,6 @@ use std::mem::MaybeUninit;
 use crate::error::{Error, PageReadError, PxeKind, Result};
 use crate::gxa::{Gpa, Gva, Gxa};
 use crate::parse::KernelDumpParser;
-use crate::phys;
 use crate::pxe::{Pfn, Pxe};
 use crate::structs::{PageKind, Pod};
 
@@ -105,8 +104,8 @@ impl<'parser, 'reader> Reader<'parser, 'reader> {
     #[expect(clippy::similar_names)]
     pub fn translate(&self, gva: Gva) -> Result<Translation> {
         let read_pxe = |gpa: Gpa, pxe: PxeKind| -> Result<Pxe> {
-            let r = phys::Reader::new(self.parser);
-            let Ok(pxe) = r.read_struct::<u64>(gpa).map(Pxe::from) else {
+            let reader = self.parser.phys_reader();
+            let Ok(pxe) = reader.read_struct::<u64>(gpa).map(Pxe::from) else {
                 // If the physical page isn't in the dump, enrich the error by
                 // adding the gva that was getting translated as
                 // well as the pxe level we were at.
@@ -224,7 +223,7 @@ impl<'parser, 'reader> Reader<'parser, 'reader> {
 
             // Read the physical memory!
             let gpa = translation.gpa();
-            match phys::Reader::new(self.parser).read_exact(gpa, slice) {
+            match self.parser.phys_reader().read_exact(gpa, slice) {
                 Ok(()) => {}
                 Err(Error::PartialRead {
                     actual_amount,
