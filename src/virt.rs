@@ -119,8 +119,7 @@ impl<'parser, 'reader> Reader<'parser, 'reader> {
             Ok(pxe)
         };
 
-        // Aligning in case PCID bits are set (bits 11:0)
-        let pml4_base = self.dtb.page_align();
+        let pml4_base = self.aligned_dtb();
         let pml4e_gpa = Gpa::new(pml4_base.u64() + gva.pml4e_offset());
         let pml4e = read_pxe(pml4e_gpa, PxeKind::Pml4e)?;
         if !pml4e.present() {
