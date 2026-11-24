@@ -15,7 +15,7 @@
 //! ```
 use std::fmt::{self, Debug, Display};
 use std::num::ParseIntError;
-use std::ops::AddAssign;
+use std::ops::{Add, AddAssign};
 use std::str::FromStr;
 
 use crate::pxe::Pfn;
@@ -150,6 +150,15 @@ impl Gpa {
     #[must_use]
     pub const fn pfn(&self) -> Pfn {
         Pfn::new(self.0 >> (4 * 3))
+    }
+}
+
+/// Operator + for [`Gpa`].
+impl Add<u64> for Gpa {
+    type Output = Self;
+
+    fn add(self, rhs: u64) -> Self::Output {
+        Self::new(self.0 + rhs)
     }
 }
 
@@ -371,6 +380,13 @@ impl Gva {
     #[must_use]
     pub fn pml4e_idx(&self) -> u64 {
         (self.0 >> (12 + (9 * 3))) & 0b1_1111_1111
+    }
+/// Operator + for [`Gva`].
+impl Add<u64> for Gva {
+    type Output = Self;
+
+    fn add(self, rhs: u64) -> Self::Output {
+        Self::new(self.0 + rhs)
     }
 }
 
