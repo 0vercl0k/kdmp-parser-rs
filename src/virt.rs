@@ -121,7 +121,7 @@ impl<'parser, 'reader> Reader<'parser, 'reader> {
 
         // Aligning in case PCID bits are set (bits 11:0)
         let pml4_base = self.dtb.page_align();
-        let pml4e_gpa = Gpa::new(pml4_base.u64() + (gva.pml4e_idx() * 8));
+        let pml4e_gpa = Gpa::new(pml4_base.u64() + gva.pml4e_offset());
         let pml4e = read_pxe(pml4e_gpa, PxeKind::Pml4e)?;
         if !pml4e.present() {
             return Err(PageReadError::NotPresent {
@@ -132,7 +132,7 @@ impl<'parser, 'reader> Reader<'parser, 'reader> {
         }
 
         let pdpt_base = pml4e.pfn.gpa();
-        let pdpte_gpa = Gpa::new(pdpt_base.u64() + (gva.pdpe_idx() * 8));
+        let pdpte_gpa = Gpa::new(pdpt_base.u64() + gva.pdpe_offset());
         let pdpte = read_pxe(pdpte_gpa, PxeKind::Pdpte)?;
         if !pdpte.present() {
             return Err(PageReadError::NotPresent {
@@ -150,7 +150,7 @@ impl<'parser, 'reader> Reader<'parser, 'reader> {
             return Ok(Translation::huge_page(&[pml4e, pdpte], gva));
         }
 
-        let pde_gpa = Gpa::new(pd_base.u64() + (gva.pde_idx() * 8));
+        let pde_gpa = Gpa::new(pd_base.u64() + gva.pde_offset());
         let pde = read_pxe(pde_gpa, PxeKind::Pde)?;
         if !pde.present() {
             return Err(PageReadError::NotPresent {
@@ -168,7 +168,7 @@ impl<'parser, 'reader> Reader<'parser, 'reader> {
             return Ok(Translation::large_page(&[pml4e, pdpte, pde], gva));
         }
 
-        let pte_gpa = Gpa::new(pt_base.u64() + (gva.pte_idx() * 8));
+        let pte_gpa = Gpa::new(pt_base.u64() + gva.pte_offset());
         let pte = read_pxe(pte_gpa, PxeKind::Pte)?;
         if !pte.present() {
             // We'll allow reading from a transition PTE, so return an error

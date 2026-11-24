@@ -381,6 +381,86 @@ impl Gva {
     pub fn pml4e_idx(&self) -> u64 {
         (self.0 >> (12 + (9 * 3))) & 0b1_1111_1111
     }
+
+    /// Get the PTE offset of the [`Gva`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use kdmp_parser::gxa::Gva;
+    /// # use kdmp_parser::pxe::Pfn;
+    /// # fn main() {
+    /// let first = Gva::new(0xff_ff_b9_dc_ee_77_31_37);
+    /// assert_eq!(first.pte_offset(), 371 * (size_of::<Pfn>() as u64));
+    /// let second = Gva::new(0xff_ff_11_22_33_44_55_66);
+    /// assert_eq!(second.pte_offset(), 0x45 * (size_of::<Pfn>() as u64));
+    /// # }
+    /// ```
+    #[allow(clippy::erasing_op, clippy::identity_op)]
+    #[must_use]
+    pub const fn pte_offset(&self) -> u64 {
+        self.pte_idx() * (size_of::<Pfn>() as u64)
+    }
+
+    /// Get the PDE offset of the [`Gva`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use kdmp_parser::gxa::Gva;
+    /// # use kdmp_parser::pxe::Pfn;
+    /// # fn main() {
+    /// let first = Gva::new(0xff_ff_b9_dc_ee_77_31_37);
+    /// assert_eq!(first.pde_offset(), 371 * (size_of::<Pfn>() as u64));
+    /// let second = Gva::new(0xff_ff_11_22_33_44_55_66);
+    /// assert_eq!(second.pde_offset(), 0x19a * (size_of::<Pfn>() as u64));
+    /// # }
+    /// ```
+    #[allow(clippy::identity_op)]
+    #[must_use]
+    pub const fn pde_offset(&self) -> u64 {
+        self.pde_idx() * (size_of::<Pfn>() as u64)
+    }
+
+    /// Get the PDPE offset of the [`Gva`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use kdmp_parser::gxa::Gva;
+    /// # use kdmp_parser::pxe::Pfn;
+    /// # fn main() {
+    /// let first = Gva::new(0xff_ff_b9_dc_ee_77_31_37);
+    /// assert_eq!(first.pdpe_offset(), 371 * (size_of::<Pfn>() as u64));
+    /// let second = Gva::new(0xff_ff_11_22_33_44_55_66);
+    /// assert_eq!(second.pdpe_offset(), 0x88 * (size_of::<Pfn>() as u64));
+    /// # }
+    /// ```
+    #[must_use]
+    pub const fn pdpe_offset(&self) -> u64 {
+        self.pdpe_idx() * (size_of::<Pfn>() as u64)
+    }
+
+    /// Get the PML4 offset of the [`Gva`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use kdmp_parser::gxa::Gva;
+    /// # use kdmp_parser::pxe::Pfn;
+    /// # fn main() {
+    /// let first = Gva::new(0xff_ff_b9_dc_ee_77_31_37);
+    /// assert_eq!(first.pml4e_offset(), 371 * (size_of::<Pfn>() as u64));
+    /// let second = Gva::new(0xff_ff_11_22_33_44_55_66);
+    /// assert_eq!(second.pml4e_offset(), 0x22 * (size_of::<Pfn>() as u64));
+    /// # }
+    /// ```
+    #[must_use]
+    pub fn pml4e_offset(&self) -> u64 {
+        self.pml4e_idx() * (size_of::<Pfn>() as u64)
+    }
+}
+
 /// Operator + for [`Gva`].
 impl Add<u64> for Gva {
     type Output = Self;
