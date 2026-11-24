@@ -103,20 +103,23 @@ impl<'parser, 'reader> Reader<'parser, 'reader> {
     /// Translate a [`Gva`] into a [`Gpa`].
     #[expect(clippy::similar_names)]
     pub fn translate(&self, gva: Gva) -> Result<Translation> {
-        let read_pxe = |gpa: Gpa, pxe: PxeKind| -> Result<Pxe> {
+        let read_pxe = |gpa: Gpa, pxe_kind: PxeKind| -> Result<Pxe> {
             let reader = self.parser.phys_reader();
-            let Ok(pxe) = reader.read_struct::<u64>(gpa).map(Pxe::from) else {
+            match reader.read_struct::<u64>(gpa) {
+                Ok(pxe) => Ok(pxe.into()),
                 // If the physical page isn't in the dump, enrich the error by
                 // adding the gva that was getting translated as
                 // well as the pxe level we were at.
-                return Err(PageReadError::NotInDump {
-                    gva: Some((gva, Some(pxe))),
+                Err(Error::PartialRead {
+                    reason: PageReadError::NotInDump { gva: None, gpa },
+                    ..
+                }) => Err(PageReadError::NotInDump {
+                    gva: Some((gva, Some(pxe_kind))),
                     gpa,
                 }
-                .into());
-            };
-
-            Ok(pxe)
+                .into()),
+                Err(err) => Err(err),
+            }
         };
 
         let pml4_base = self.aligned_dtb();

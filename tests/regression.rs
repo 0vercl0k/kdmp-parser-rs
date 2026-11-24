@@ -1,7 +1,8 @@
 // Axel '0vercl0k' Souchet - March 17 2024
+use std::cell::Cell;
 use std::collections::HashSet;
 use std::fs::File;
-use std::io::{Cursor, Read, SeekFrom};
+use std::io::{self, Cursor, Read, Seek, SeekFrom};
 use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::LazyLock;
@@ -1368,5 +1369,64 @@ fn gpa_overflow() {
             .phys_reader()
             .read_exact(0xffff_ffff_ffff_ffff.into(), &mut bytes),
         Err(InvalidData("gpa overflow"))
+    );
+}
+
+#[test]
+fn page_table_io_error_is_not_a_hole() {
+    struct FaultyReader<'cell> {
+        inner: File,
+        fail_at: &'cell Cell<Option<u64>>,
+    }
+
+    impl Read for FaultyReader<'_> {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            eprintln!("{:#x?} / {:#x?}", self.inner.stream_position()?, buf.len());
+            match self.fail_at.get() {
+                Some(offset) if self.inner.stream_position()? == offset => {
+                    Err(io::ErrorKind::UnexpectedEof.into())
+                }
+                _ => self.inner.read(buf),
+            }
+        }
+    }
+
+    impl Seek for FaultyReader<'_> {
+        fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
+            self.inner.seek(pos)
+        }
+    }
+
+    let fail_at = Cell::new(None);
+    let parser = KernelDumpParser::with_reader(FaultyReader {
+        inner: File::open(BMP_PATH.as_path()).unwrap(),
+        fail_at: &fail_at,
+    })
+    .unwrap();
+
+    let gva = Gva::new(parser.context_record().rip);
+    let virt_reader = parser.virt_reader();
+    let mut byte = [0];
+    assert_matches!(virt_reader.read(gva, &mut byte), Ok(1));
+
+    let pml4e_gpa = virt_reader.aligned_dtb() + gva.pml4e_offset();
+    let SeekFrom::Start(pml4e_offset) = parser.phys_reader().translate(pml4e_gpa).unwrap() else {
+        panic!("expected PML4e file offset");
+    };
+    fail_at.set(Some(pml4e_offset));
+    eprintln!(
+        "dtb: {:#x?} / {:#x?} / offset {pml4e_offset:#x?}",
+        virt_reader.dtb(),
+        parser.headers().directory_table_base
+    );
+
+    assert_matches!(
+        virt_reader.try_translate(gva),
+        Err(Error::Io(e)) if e.kind() == io::ErrorKind::UnexpectedEof
+    );
+
+    assert_matches!(
+        virt_reader.read(gva, &mut byte),
+        Err(Error::Io(e)) if e.kind() == io::ErrorKind::UnexpectedEof
     );
 }
