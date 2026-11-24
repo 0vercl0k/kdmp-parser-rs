@@ -317,4 +317,17 @@ impl<'parser, 'reader> Reader<'parser, 'reader> {
     pub fn try_read_struct<T: Pod>(&self, gva: Gva) -> Result<Option<T>> {
         ignore_non_fatal(self.read_struct(gva))
     }
+
+    /// Get the directory table base used by the reader.
+    #[must_use]
+    pub fn dtb(&self) -> Gpa {
+        self.dtb
+    }
+
+    /// Get the directory table base & align it to strip the potential PCID bits
+    /// (bits 11:0).
+    #[must_use]
+    pub fn aligned_dtb(&self) -> Gpa {
+        self.dtb().page_align()
+    }
 }
