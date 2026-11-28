@@ -28,7 +28,6 @@ develop-eggs/
 eggs/
 sdist/
 wheels/
-.python-version
 
 # Compiled extension modules built in-place by `maturin develop`
 *.so
@@ -36,6 +35,7 @@ wheels/
 
 # Test / coverage
 .pytest_cache/
+.mypy_cache/
 .tox/
 .cache
 .coverage

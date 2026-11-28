@@ -1,23 +1,23 @@
 #
-# This file is part of kdmp-parser project
+# This file is part of kdmp-parser-rs project
 #
-# Released under MIT License, by 0vercl0k - 2023
+# Released under MIT License, by 0vercl0k - 2026
 #
 # With contributions from:
-# * masthoon - (github.com/masthoon)
 # * hugsy - (github.com/hugsy)
 #
 
 import os
 import pathlib
 import unittest
-import kdmp_parser  # type: ignore
+import kdmp_parser
 
 TESTDATAS = pathlib.Path(
     os.environ.get(
-        "TESTDATAS", pathlib.Path(__file__).absolute().parent.parent / "testsdata"
+        "TESTDATAS", pathlib.Path(__file__).absolute().parents[1] / "testdatas"
     )
 ).absolute()
+
 
 class TestParserBasic(unittest.TestCase):
     def setUp(self):

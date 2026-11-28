@@ -43,3 +43,12 @@ strip = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+log_level = "info"
+minversion = 6.0
+required_plugins = ["pytest-xdist", "pytest-cov"]
+python_functions = ["test_*", "time_*"]
+python_files = "*.py"
+markers = [
+    "slow: flag test as slow",
+    "online: flag test as requiring internet to work",
+]
