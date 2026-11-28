@@ -1,3 +1,6 @@
+// https://clippy.rust-lang.org/main/index.html#trivially_copy_pass_by_ref
+#![allow(clippy::trivially_copy_pass_by_ref)]
+
 use pyo3::prelude::*;
 
 mod error;
@@ -27,6 +30,7 @@ fn version_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
 
 /// `kdmp_parser._kdmp_parser` is the native rust -> python module
 /// the "clean" pythonic interface is exposed directly through `kdmp_parser`
+///
 #[pymodule]
 #[pyo3(name = "_kdmp_parser")]
 fn kdmp_parser_module(m: &Bound<'_, PyModule>) -> PyResult<()> {

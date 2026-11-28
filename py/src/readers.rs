@@ -1,5 +1,4 @@
 //! Physical & virtual memory readers.
-//!
 use std::io::SeekFrom;
 
 use kdmp_parser::gxa::{Gpa, Gva};

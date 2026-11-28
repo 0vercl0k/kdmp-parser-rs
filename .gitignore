@@ -12,3 +12,44 @@ Cargo.lock
 
 # MSVC Windows builds of rustc generate these, which store debugging information
 *.pdb
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+*.egg
+.Python
+.venv/
+venv/
+env/
+build/
+dist/
+develop-eggs/
+eggs/
+sdist/
+wheels/
+.python-version
+
+# Compiled extension modules built in-place by `maturin develop`
+*.so
+*.dylib
+
+# Test / coverage
+.pytest_cache/
+.tox/
+.cache
+.coverage
+coverage.xml
+htmlcov/
+nosetests.xml
+
+# Crash-dumps fetched by CI / tests (see TESTDATAS)
+testsdata/
+testdatas/
+*.dmp
+*.7z
+
+# Editors
+.idea/
+.vscode/
+.DS_Store

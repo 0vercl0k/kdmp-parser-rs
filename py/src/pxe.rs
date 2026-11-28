@@ -1,5 +1,4 @@
 //! Decoding of raw page table entries.
-//!
 use kdmp_parser::pxe::{Pfn, Pxe, PxeFlags};
 use pyo3::prelude::*;
 

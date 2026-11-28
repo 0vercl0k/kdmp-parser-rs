@@ -1,14 +1,29 @@
+[workspace]
+members = ["py"]
+
+[workspace.package]
+authors = ["Axel '0vercl0k' Souchet", "hugsy"]
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/0vercl0k/kdmp-parser-rs"
+
+[workspace.dependencies]
+kdmp-parser = { path = "." }
+
+[workspace.lints.clippy]
+pedantic = "warn"
+
 [package]
 name = "kdmp-parser"
 version = "0.9.0"
-edition = "2024"
-authors = ["Axel '0vercl0k' Souchet"]
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
 categories = ["parser-implementations"]
 description = "A KISS, dependency free, Rust crate to parse Windows kernel crash-dumps created by Windows & its debugger."
 include = ["/Cargo.toml", "/LICENSE", "/src/**", "/examples/**", "README.md"]
 keywords = ["windows", "kernel", "crashdump"]
-license = "MIT"
-repository = "https://github.com/0vercl0k/kdmp-parser-rs"
 
 [dev-dependencies]
 anyhow = "1.0"
@@ -16,8 +31,8 @@ clap = { version = "4.5.45", features = ["derive"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 
-[lints.clippy]
-pedantic = "warn"
+[lints]
+workspace = true
 
 [[example]]
 name = "parser"

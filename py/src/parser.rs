@@ -1,18 +1,16 @@
 use std::fs::File;
 use std::path::PathBuf;
 
-use pyo3::prelude::*;
-use pyo3::types::PyBytes;
-
 use kdmp_parser::map::MappedFileReader;
 use kdmp_parser::parse::KernelDumpParser;
+use pyo3::prelude::*;
+use pyo3::types::PyBytes;
 
 use crate::error::IntoPyResult;
 use crate::readers::{PyPhysicalReader, PyTranslation, PyVirtualReader};
 use crate::structs::{PyContext, PyDumpType, PyExceptionRecord, PyHeader};
 
 /// The kernel parser structure
-///
 #[pyclass(unsendable, module = "kdmp_parser", name = "KernelDumpParser")]
 pub struct PyKernelDumpParser {
     pub(crate) __dump: KernelDumpParser,
@@ -99,7 +97,8 @@ impl PyKernelDumpParser {
 
     #[getter]
     pub fn directory_table_base(&self) -> u64 {
-        self.__dump.headers().directory_table_base
+        // omit cr3's pwd/pcd bits
+        self.__dump.headers().directory_table_base & !0b11_u64
     }
 
     #[getter]
@@ -129,7 +128,7 @@ impl PyKernelDumpParser {
                 start: u64::from(at.start),
                 end: u64::from(at.end),
             })
-            .filter(|m| m.is_kernel())
+            .filter(PyModuleInfo::is_kernel)
             .collect::<Vec<_>>();
         modules.sort_unstable_by_key(|m| m.start);
 
@@ -265,7 +264,6 @@ impl PyGpaIterator {
 }
 
 /// Describe a module, user or kernel
-///
 #[pyclass(frozen, get_all, module = "kdmp_parser", name = "Module")]
 pub struct PyModuleInfo {
     pub name: String,
@@ -290,9 +288,10 @@ impl PyModuleInfo {
     }
 
     pub fn __repr__(&self) -> String {
-        let module_type = match self.is_kernel() {
-            true => "Kernel module",
-            false => "User module",
+        let module_type = if self.is_kernel() {
+            "Kernel module"
+        } else {
+            "User module"
         };
 
         format!(

@@ -8,17 +8,22 @@
 # * hugsy - (github.com/hugsy)
 #
 
+import os
 import pathlib
 import unittest
-import kdmp_parser
+import kdmp_parser  # type: ignore
 
-REPO_ROOT = pathlib.Path(__file__).absolute().parent.parent.parent.parent
+TESTDATAS = pathlib.Path(
+    os.environ.get(
+        "TESTDATAS", pathlib.Path(__file__).absolute().parent.parent / "testsdata"
+    )
+).absolute()
 
 class TestParserBasic(unittest.TestCase):
     def setUp(self):
         self.minidump_files: list[pathlib.Path] = [
-            REPO_ROOT / "bmp.dmp",
-            REPO_ROOT / "full.dmp",
+            TESTDATAS / "bmp.dmp",
+            TESTDATAS / "full.dmp",
         ]
 
         return super().setUp()
