@@ -1,7 +1,7 @@
 use pyo3::prelude::*;
 
-mod parser;
 mod error;
+mod parser;
 mod pxe;
 mod readers;
 mod structs;
@@ -35,9 +35,15 @@ fn kdmp_parser_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("__author__", kdmp_parser::version::AUTHORS)?;
 
     // errors
-    m.add("KdmpParserError", m.py().get_type::<error::KdmpParserError>())?;
+    m.add(
+        "KdmpParserError",
+        m.py().get_type::<error::KdmpParserError>(),
+    )?;
     m.add("PageReadError", m.py().get_type::<error::PageReadError>())?;
-    m.add("PartialReadError", m.py().get_type::<error::PartialReadError>())?;
+    m.add(
+        "PartialReadError",
+        m.py().get_type::<error::PartialReadError>(),
+    )?;
 
     // structs
     m.add_class::<structs::PyDumpType>()?;

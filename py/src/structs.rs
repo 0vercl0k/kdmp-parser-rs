@@ -143,7 +143,6 @@ impl PyContext {
 
 // endregion: Dump context
 
-
 #[pyclass(
     eq,
     eq_int,
@@ -195,7 +194,6 @@ impl PyDumpType {
         format!("DumpType.{self:?}")
     }
 }
-
 
 #[pyclass(frozen, get_all, module = "kdmp_parser", name = "ExceptionRecord")]
 pub struct PyExceptionRecord {
@@ -309,7 +307,6 @@ impl PyHeader {
     pub fn comment_text(&self, py: Python<'_>) -> String {
         utils::read_until_nul(self.comment.bind(py).as_bytes())
     }
-
 
     #[getter]
     pub fn version_user_text(&self, py: Python<'_>) -> String {

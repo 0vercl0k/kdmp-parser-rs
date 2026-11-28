@@ -115,6 +115,11 @@ impl PyKernelDumpParser {
     }
 
     #[getter]
+    pub fn pages(&self) -> PyGpaIterator {
+        self.gpas()
+    }
+
+    #[getter]
     pub fn kernel_modules(&self) -> Vec<PyModuleInfo> {
         let mut modules = self
             .__dump
@@ -248,6 +253,14 @@ impl PyGpaIterator {
 
     pub fn __length_hint__(&self) -> usize {
         self.__len__()
+    }
+
+    pub fn __getitem__(&self, index: usize) -> Option<&u64> {
+        self.gpas.get(index)
+    }
+
+    pub fn items(&self) -> &Vec<u64> {
+        &self.gpas
     }
 }
 
