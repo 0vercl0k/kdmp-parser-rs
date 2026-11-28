@@ -2,6 +2,10 @@ name: Builds
 
 on: [push, pull_request]
 
+defaults:
+  run:
+    working-directory: .
+
 jobs:
   testdatas:
     env:
@@ -32,7 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     name: fmt
     steps:
-      - name: Checkout 
+      - name: Checkout
         uses: actions/checkout@v6
 
       - name: Set up rust
@@ -48,7 +52,7 @@ jobs:
     name: clippy
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout 
+      - name: Checkout
         uses: actions/checkout@v6
 
       - name: Set up rust
@@ -63,7 +67,7 @@ jobs:
     name: doc
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout 
+      - name: Checkout
         uses: actions/checkout@v6
 
       - name: Set up rust
@@ -84,7 +88,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     name: build & test / ${{ matrix.os }}
     steps:
-      - name: Checkout 
+      - name: Checkout
         uses: actions/checkout@v6
 
       - name: Set up rust
