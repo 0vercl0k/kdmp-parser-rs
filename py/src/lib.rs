@@ -1,8 +1,11 @@
 use pyo3::prelude::*;
 
+mod parser;
+mod error;
+mod pxe;
+mod readers;
 mod structs;
-
-
+mod utils;
 
 #[pymodule]
 #[pyo3(name = "version")]
@@ -22,19 +25,39 @@ fn version_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     Ok(())
 }
 
-
 /// `kdmp_parser._kdmp_parser` is the native rust -> python module
 /// the "clean" pythonic interface is exposed directly through `kdmp_parser`
 #[pymodule]
 #[pyo3(name = "_kdmp_parser")]
 fn kdmp_parser_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
-    // kdmp crate metadata
+    // crate metadata
     m.add("__version__", kdmp_parser::version::VERSION)?;
     m.add("__author__", kdmp_parser::version::AUTHORS)?;
 
-    // structures
+    // errors
+    m.add("KdmpParserError", m.py().get_type::<error::KdmpParserError>())?;
+    m.add("PageReadError", m.py().get_type::<error::PageReadError>())?;
+    m.add("PartialReadError", m.py().get_type::<error::PartialReadError>())?;
+
+    // structs
+    m.add_class::<structs::PyDumpType>()?;
+    m.add_class::<structs::PyPageKind>()?;
+    m.add_class::<structs::PyHeader>()?;
     m.add_class::<structs::PyContext>()?;
+    m.add_class::<structs::PyExceptionRecord>()?;
 
     // parser
+    m.add_class::<parser::PyKernelDumpParser>()?;
+    m.add_class::<parser::PyModuleInfo>()?;
+    m.add_class::<parser::PyGpaIterator>()?;
+
+    // readers
+    m.add_class::<readers::PyPhysicalReader>()?;
+    m.add_class::<readers::PyVirtualReader>()?;
+    m.add_class::<readers::PyTranslation>()?;
+
+    // pxe
+    m.add_class::<pxe::PyPxe>()?;
+
     Ok(())
 }

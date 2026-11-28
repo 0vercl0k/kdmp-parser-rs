@@ -5,9 +5,42 @@
 #
 
 from ._kdmp_parser import (  # type: ignore
-    Context
+    Context,
+    DumpType,
+    ExceptionRecord,
+    GpaIterator,
+    Header,
+    KdmpParserError,
+    KernelDumpParser,
+    Module,
+    PageKind,
+    PageReadError,
+    PartialReadError,
+    PhysicalReader,
+    Pxe,
+    Translation,
+    VirtualReader,
+    __version__,
+    __author__,
 )
 
 __all__ = [
-    "Context"
+    "Context",
+    "DumpType",
+    "ExceptionRecord",
+    "GpaIterator",
+    "Header",
+    "KdmpParserError",
+    "KernelDumpParser",
+    "Module",
+    "PageKind",
+    "PageReadError",
+    "PartialReadError",
+    "PhysicalReader",
+    "Pxe",
+    "Translation",
+    "VirtualReader",
+    "__version__",
+    "__author__",
 ]
+

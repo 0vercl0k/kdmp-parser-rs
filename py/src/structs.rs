@@ -2,7 +2,9 @@ use kdmp_parser::structs::{Context, DumpType, ExceptionRecord64, Header64, PageK
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
 
+use crate::utils;
 
+// region: Dump context
 /// The x64 `CONTEXT` record captured when the machine crashed.
 #[pyclass(frozen, get_all, module = "kdmp_parser", name = "Context")]
 pub struct PyContext {
@@ -136,5 +138,250 @@ impl PyContext {
             "Context(rip={:#x}, rsp={:#x}, rbp={:#x}, rax={:#x})",
             self.rip, self.rsp, self.rbp, self.rax
         )
+    }
+}
+
+// endregion: Dump context
+
+
+#[pyclass(
+    eq,
+    eq_int,
+    frozen,
+    hash,
+    from_py_object,
+    module = "kdmp_parser",
+    name = "DumpType"
+)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PyDumpType {
+    Full = 0x1,
+    Bmp = 0x5,
+    LiveKernelMemory = 0x6,
+    KernelMemory = 0x8,
+    KernelAndUserMemory = 0x9,
+    CompleteMemory = 0xa,
+}
+
+impl From<DumpType> for PyDumpType {
+    fn from(value: DumpType) -> Self {
+        match value {
+            DumpType::Full => Self::Full,
+            DumpType::Bmp => Self::Bmp,
+            DumpType::LiveKernelMemory => Self::LiveKernelMemory,
+            DumpType::KernelMemory => Self::KernelMemory,
+            DumpType::KernelAndUserMemory => Self::KernelAndUserMemory,
+            DumpType::CompleteMemory => Self::CompleteMemory,
+        }
+    }
+}
+
+#[pymethods]
+impl PyDumpType {
+    #[getter]
+    pub fn value(&self) -> u32 {
+        *self as u32
+    }
+
+    pub fn __int__(&self) -> u32 {
+        *self as u32
+    }
+
+    pub fn __str__(&self) -> String {
+        format!("{self:?}")
+    }
+
+    pub fn __repr__(&self) -> String {
+        format!("DumpType.{self:?}")
+    }
+}
+
+
+#[pyclass(frozen, get_all, module = "kdmp_parser", name = "ExceptionRecord")]
+pub struct PyExceptionRecord {
+    pub exception_code: u32,
+    pub exception_flags: u32,
+    pub exception_record: u64,
+    pub exception_address: u64,
+    pub number_parameters: u32,
+    pub exception_information: Vec<u64>,
+}
+
+impl From<&ExceptionRecord64> for PyExceptionRecord {
+    fn from(e: &ExceptionRecord64) -> Self {
+        Self {
+            exception_code: e.exception_code,
+            exception_flags: e.exception_flags,
+            exception_record: e.exception_record,
+            exception_address: e.exception_address,
+            number_parameters: e.number_parameters,
+            exception_information: e.exception_information.to_vec(),
+        }
+    }
+}
+
+#[pymethods]
+impl PyExceptionRecord {
+    pub fn __repr__(&self) -> String {
+        format!(
+            "ExceptionRecord(exception_code={:#x}, exception_address={:#x})",
+            self.exception_code, self.exception_address
+        )
+    }
+}
+
+/// `DUMP_HEADER64`.
+#[pyclass(frozen, get_all, module = "kdmp_parser", name = "Header")]
+pub struct PyHeader {
+    pub signature: u32,
+    pub valid_dump: u32,
+    pub major_version: u32,
+    pub minor_version: u32,
+    pub directory_table_base: u64,
+    pub pfn_database: u64,
+    pub ps_loaded_module_list: u64,
+    pub ps_active_process_head: u64,
+    pub machine_image_type: u32,
+    pub number_processors: u32,
+    pub bug_check_code: u32,
+    pub bug_check_code_parameters: Vec<u64>,
+    pub version_user: Py<PyBytes>,
+    pub kd_debugger_data_block: u64,
+    pub physical_memory_block_buffer: Py<PyBytes>,
+    pub context_record_buffer: Py<PyBytes>,
+    pub exception: Py<PyExceptionRecord>,
+    pub dump_type: PyDumpType,
+    pub required_dump_space: i64,
+    pub system_time: i64,
+    pub comment: Py<PyBytes>,
+    pub system_up_time: i64,
+    pub minidump_fields: u32,
+    pub secondary_data_state: u32,
+    pub product_type: u32,
+    pub suite_mask: u32,
+    pub writer_status: u32,
+    pub kd_secondary_version: u8,
+    pub attributes: u32,
+    pub boot_id: u32,
+}
+
+impl PyHeader {
+    pub(crate) fn new(py: Python<'_>, h: &Header64, dump_type: PyDumpType) -> PyResult<Self> {
+        Ok(Self {
+            signature: h.signature,
+            valid_dump: h.valid_dump,
+            major_version: h.major_version,
+            minor_version: h.minor_version,
+            directory_table_base: h.directory_table_base,
+            pfn_database: h.pfn_database,
+            ps_loaded_module_list: h.ps_loaded_module_list,
+            ps_active_process_head: h.ps_active_process_head,
+            machine_image_type: h.machine_image_type,
+            number_processors: h.number_processors,
+            bug_check_code: h.bug_check_code,
+            bug_check_code_parameters: h.bug_check_code_parameters.to_vec(),
+            version_user: PyBytes::new(py, &h.version_user).unbind(),
+            kd_debugger_data_block: h.kd_debugger_data_block,
+            physical_memory_block_buffer: PyBytes::new(py, &h.physical_memory_block_buffer)
+                .unbind(),
+            context_record_buffer: PyBytes::new(py, &h.context_record_buffer).unbind(),
+            exception: Py::new(py, PyExceptionRecord::from(&h.exception))?,
+            dump_type,
+            required_dump_space: h.required_dump_space,
+            system_time: h.system_time,
+            comment: PyBytes::new(py, &h.comment).unbind(),
+            system_up_time: h.system_up_time,
+            minidump_fields: h.minidump_fields,
+            secondary_data_state: h.secondary_data_state,
+            product_type: h.product_type,
+            suite_mask: h.suite_mask,
+            writer_status: h.writer_status,
+            kd_secondary_version: h.kd_secondary_version,
+            attributes: h.attributes,
+            boot_id: h.boot_id,
+        })
+    }
+}
+
+#[pymethods]
+impl PyHeader {
+    #[getter]
+    pub fn comment_text(&self, py: Python<'_>) -> String {
+        utils::read_until_nul(self.comment.bind(py).as_bytes())
+    }
+
+
+    #[getter]
+    pub fn version_user_text(&self, py: Python<'_>) -> String {
+        utils::read_until_nul(self.version_user.bind(py).as_bytes())
+    }
+
+    pub fn __repr__(&self, py: Python<'_>) -> String {
+        format!(
+            "Header(dump_type={}, major_version={}, minor_version={}, \
+             number_processors={}, bug_check_code={:#x}, comment={:?})",
+            self.dump_type.__repr__(),
+            self.major_version,
+            self.minor_version,
+            self.number_processors,
+            self.bug_check_code,
+            utils::read_until_nul(self.comment.bind(py).as_bytes())
+        )
+    }
+}
+
+#[pyclass(
+    eq,
+    eq_int,
+    frozen,
+    hash,
+    from_py_object,
+    module = "kdmp_parser",
+    name = "PageKind"
+)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PyPageKind {
+    Normal = 0,
+    Large = 1,
+    Huge = 2,
+}
+
+impl From<PageKind> for PyPageKind {
+    fn from(value: PageKind) -> Self {
+        match value {
+            PageKind::Normal => Self::Normal,
+            PageKind::Large => Self::Large,
+            PageKind::Huge => Self::Huge,
+        }
+    }
+}
+
+impl From<PyPageKind> for PageKind {
+    fn from(value: PyPageKind) -> Self {
+        match value {
+            PyPageKind::Normal => Self::Normal,
+            PyPageKind::Large => Self::Large,
+            PyPageKind::Huge => Self::Huge,
+        }
+    }
+}
+
+#[pymethods]
+impl PyPageKind {
+    #[getter]
+    pub fn size(&self) -> u64 {
+        PageKind::from(*self).len()
+    }
+
+    pub fn page_offset(&self, addr: u64) -> u64 {
+        PageKind::from(*self).page_offset(addr)
+    }
+
+    pub fn __str__(&self) -> String {
+        format!("{self:?}")
+    }
+
+    pub fn __repr__(&self) -> String {
+        format!("PageKind.{self:?}")
     }
 }
