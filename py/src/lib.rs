@@ -10,22 +10,24 @@ mod readers;
 mod structs;
 mod utils;
 
-#[pymodule]
-#[pyo3(name = "version")]
-fn version_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
+/// A basic function to retrieve crate metadata (authors, version, and version components).
+/// Note that those metadata reflect the crate itself, not kdmp-parser-rs so the value may differ.
+///
+#[pyfunction]
+fn info() -> PyResult<(&'static str, &'static str, u16, u16, u16)> {
     let crate_authors: &str = env!("CARGO_PKG_AUTHORS");
     let crate_version: &str = env!("CARGO_PKG_VERSION");
     let crate_version_major: u16 = env!("CARGO_PKG_VERSION_MAJOR").parse()?;
     let crate_version_minor: u16 = env!("CARGO_PKG_VERSION_MINOR").parse()?;
-    let crate_version_patch: &str = env!("CARGO_PKG_VERSION_PATCH");
+    let crate_version_patch: u16 = env!("CARGO_PKG_VERSION_PATCH").parse()?;
 
-    m.add("__version__", crate_version)?;
-    m.add("__author__", crate_authors)?;
-    m.add("major", crate_version_major)?;
-    m.add("minor", crate_version_minor)?;
-    m.add("patch", crate_version_patch)?;
-
-    Ok(())
+    Ok((
+        crate_authors,
+        crate_version,
+        crate_version_major,
+        crate_version_minor,
+        crate_version_patch,
+    ))
 }
 
 /// `kdmp_parser._kdmp_parser` is the native rust -> python module
@@ -34,7 +36,7 @@ fn version_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
 #[pymodule]
 #[pyo3(name = "_kdmp_parser")]
 fn kdmp_parser_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
-    // crate metadata
+    // kdmp-parser-rs version and author metadata
     m.add("__version__", kdmp_parser::version::VERSION)?;
     m.add("__author__", kdmp_parser::version::AUTHORS)?;
 
@@ -68,6 +70,11 @@ fn kdmp_parser_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
 
     // pxe
     m.add_class::<pxe::PyPxe>()?;
+
+    // version submodule
+    let version: Bound<'_, PyModule> = PyModule::new(m.py(), "version")?;
+    version.add_wrapped(wrap_pyfunction!(info))?;
+    m.add_submodule(&version)?;
 
     Ok(())
 }

@@ -21,7 +21,7 @@ from ._kdmp_parser import (  # type: ignore
     Translation,
     VirtualReader,
     __version__,
-    __author__,
+    version,
 )
 
 __all__ = [
@@ -41,6 +41,5 @@ __all__ = [
     "Translation",
     "VirtualReader",
     "__version__",
-    "__author__",
+    "version",
 ]
-
