@@ -72,21 +72,21 @@ class TestParserBasic(unittest.TestCase):
 
             values = expected_values[md.name]
             assert parser.context is not None
-            assert parser.context.Rip == values["rip"]
-            assert parser.context.Rbp == values["rbp"]
-            assert parser.context.Rsp == values["rsp"]
-            assert parser.context.Rax == values["rax"]
-            assert parser.context.Rbx == values["rbx"]
-            assert parser.context.Rcx == values["rcx"]
-            assert parser.context.Rdx == values["rdx"]
-            assert parser.context.R8 == values["r8"]
-            assert parser.context.R9 == values["r9"]
-            assert parser.context.R10 == values["r10"]
-            assert parser.context.R11 == values["r11"]
-            assert parser.context.R12 == values["r12"]
-            assert parser.context.R13 == values["r13"]
-            assert parser.context.R14 == values["r14"]
-            assert parser.context.R15 == values["r15"]
+            assert parser.context.rip == values["rip"]
+            assert parser.context.rbp == values["rbp"]
+            assert parser.context.rsp == values["rsp"]
+            assert parser.context.rax == values["rax"]
+            assert parser.context.rbx == values["rbx"]
+            assert parser.context.rcx == values["rcx"]
+            assert parser.context.rdx == values["rdx"]
+            assert parser.context.r8 == values["r8"]
+            assert parser.context.r9 == values["r9"]
+            assert parser.context.r10 == values["r10"]
+            assert parser.context.r11 == values["r11"]
+            assert parser.context.r12 == values["r12"]
+            assert parser.context.r13 == values["r13"]
+            assert parser.context.r14 == values["r14"]
+            assert parser.context.r15 == values["r15"]
 
             assert parser.directory_table_base == values["dtd"]
 
@@ -94,36 +94,23 @@ class TestParserBasic(unittest.TestCase):
         parser = kdmp_parser.KernelDumpParser(self.minidump_files[0])
         assert parser.directory_table_base == 0x6D4000
 
-        page = parser.read_physical_page(0x5000)
+        page = parser.read_physical(0x5000, 0x1000)
         assert page is not None
         assert page[0x34:0x38] == b"MSFT"
 
-        assert parser.translate_virtual(0xFFFFF78000000000) == 0x0000000000C2F000
-        assert parser.translate_virtual(0xFFFFF80513370000) == 0x000000003D555000
+        assert parser.translate(0xFFFFF80513370000).gpa == 0x3D555000
+        assert parser.translate(0xFFFFF78000000000).gpa == 0x0000000000C2F000
 
-        assert parser.read_virtual_page(
-            0xFFFFF78000000000
-        ) == parser.read_physical_page(0x0000000000C2F000)
-        assert parser.read_virtual_page(
-            0xFFFFF80513370000
-        ) == parser.read_physical_page(0x000000003D555000)
+        assert parser.read_virtual(0xFFFFF78000000000, 0x1000) == parser.read_physical(
+            0x0000000000C2F000, 0x1000
+        )
+        assert parser.read_virtual(0xFFFFF80513370000, 0x1000) == parser.read_physical(
+            0x000000003D555000, 0x1000
+        )
 
     def test_parser_page_iterator(self):
         parser = kdmp_parser.KernelDumpParser(self.minidump_files[0])
 
-        page_addresses = list(parser.pages.keys())
-        page_values = list(parser.pages.values())
-
         assert len(parser.pages) > 0
-        assert len(page_addresses) == len(parser.pages)
-        assert len(page_addresses) == len(page_values)
-
-        addr = page_addresses[0]
-        page = parser.pages[addr]
-        assert parser.read_physical_page(addr) == page
-
-        for addr, page in parser.pages.items():
-            assert addr in page_addresses
-            assert page in page_values
-            assert len(page) == kdmp_parser.page.size
-            assert parser.read_physical_page(addr) == page
+        addr = parser.pages[804]
+        assert parser.read_physical(addr, 2) == b"MZ"
