@@ -89,7 +89,7 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: kdmp-parser-testdatas-cache
-          path: testdatas
+          path: py/testdatas
 
       - uses: astral-sh/setup-uv@v7
 
@@ -102,7 +102,7 @@ jobs:
 
       - name: pytest
         env:
-          TESTDATAS: testdatas
+          TESTDATAS: ./testdatas
         run: pytest tests -v
 
   wheels:
