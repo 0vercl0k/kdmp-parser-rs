@@ -10,9 +10,9 @@ mod readers;
 mod structs;
 mod utils;
 
-/// A basic function to retrieve crate metadata (authors, version, and version components).
-/// Note that those metadata reflect the crate itself, not kdmp-parser-rs so the value may differ.
-///
+/// A basic function to retrieve crate metadata (authors, version, and version
+/// components). Note that those metadata reflect the crate itself, not
+/// kdmp-parser-rs so the value may differ.
 #[pyfunction]
 fn info() -> PyResult<(&'static str, &'static str, u16, u16, u16)> {
     let crate_authors: &str = env!("CARGO_PKG_AUTHORS");
@@ -32,7 +32,6 @@ fn info() -> PyResult<(&'static str, &'static str, u16, u16, u16)> {
 
 /// `kdmp_parser._kdmp_parser` is the native rust -> python module
 /// the "clean" pythonic interface is exposed directly through `kdmp_parser`
-///
 #[pymodule]
 #[pyo3(name = "_kdmp_parser")]
 fn kdmp_parser_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
