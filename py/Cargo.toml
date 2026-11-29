@@ -1,0 +1,20 @@
+[package]
+name = "kdmp-parser-py"
+version = "0.1.0" # TODO do you want to sync *-rs and *-py versions?
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Python bindings for the kdmp-parser-rs crate."
+publish = false
+
+[lib]
+name = "_kdmp_parser"
+crate-type = ["cdylib"]
+
+[dependencies]
+kdmp-parser.workspace = true
+pyo3 = { version = "0.30.1", features = ["abi3-py310", "extension-module"] }
+
+[lints]
+workspace = true

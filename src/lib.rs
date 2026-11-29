@@ -13,3 +13,9 @@ pub mod pxe;
 pub mod structs;
 pub mod virt;
 mod virt_utils;
+
+#[allow(unused)]
+pub mod version {
+    pub const AUTHORS: &str = env!("CARGO_PKG_AUTHORS");
+    pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+}

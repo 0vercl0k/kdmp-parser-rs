@@ -1,0 +1,136 @@
+name: Python Bindings Build
+
+on: [push, pull_request]
+
+defaults:
+  run:
+    working-directory: py
+
+jobs:
+  testdatas:
+    env:
+      TESTDATA_URL: https://github.com/0vercl0k/kdmp-parser/releases/download/v0.1/testdatas.7z
+
+    name: fetch testdatas
+    runs-on: ubuntu-latest
+    steps:
+    - name: Cache Artifacts
+      id: cache-testdatas
+      uses: actions/cache@v5
+      with:
+        key: kdmp-parser-testdatas-cache
+        path: .
+    - if: steps.cache-testdatas.outputs.cache-hit != 'true'
+      run: |
+        sudo apt-get -y update; sudo apt-get install -y p7zip-full;
+        curl ${{ env.TESTDATA_URL }}  -O -L
+        7z x testdatas.7z; rm testdatas.7z
+    - name: Upload artifacts
+      uses: actions/upload-artifact@v7
+      with:
+        if-no-files-found: error
+        name: kdmp-parser-testdatas-cache
+        path: .
+
+  fmt:
+    runs-on: ubuntu-latest
+    name: fmt
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up rust
+        run: rustup default nightly
+
+      - name: Install rustfmt
+        run: rustup component add rustfmt
+
+      - name: cargo fmt
+        run: cargo +nightly fmt --check
+
+  clippy:
+    name: clippy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up rust
+        run: rustup default stable && rustup update
+
+      - name: cargo clippy
+        env:
+          RUSTFLAGS: "-Dwarnings"
+        run: cargo clippy --workspace --tests --examples
+
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.10", "3.15"] # TODO test base from .python-version and max only?
+
+    needs: testdatas
+    runs-on: ${{ matrix.os }}
+    name: build & test / ${{ matrix.os }} / py${{ matrix.python-version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Set up rust
+        run: rustup default stable && rustup update
+
+      - name: Retrieve testdatas
+        uses: actions/download-artifact@v8
+        with:
+          name: kdmp-parser-testdatas-cache
+          path: py/testdatas
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Install
+        run: |
+          uv tool install maturin
+          pip install -r tests/requirements.txt
+          maturin build --release --out dist
+          pip install --no-index --find-links dist kdmp-parser-py
+
+      - name: pytest
+        env:
+          TESTDATAS: ./testdatas
+        run: pytest tests -v
+
+  wheels:
+    name: wheels / ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.10"
+
+      - name: Build wheels
+        uses: PyO3/maturin-action@v1
+        with:
+          command: build
+          args: --release --out dist --manifest-path py/Cargo.toml
+          working-directory: .
+
+      - name: Upload wheels
+        uses: actions/upload-artifact@v7
+        with:
+          name: wheels-${{ matrix.os }}
+          path: dist
