@@ -97,7 +97,8 @@ jobs:
         run: |
           uv tool install maturin
           pip install -r tests/requirements.txt
-          maturin develop --release
+          maturin build --release --out dist
+          pip install --no-index --find-links dist kdmp-parser-py
 
       - name: pytest
         env:
