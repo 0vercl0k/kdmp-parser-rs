@@ -233,7 +233,7 @@ impl Iterator for PhysIter<'_> {
 
         // Move the pfn along, as well as keeping track of how many more times
         // we need to yield.
-        self.cur_pfn = Pfn::new(self.cur_pfn.u64() + 1);
+        self.cur_pfn = self.cur_pfn + 1;
         self.left -= 1;
 
         Some((pfn.gpa(), file_offset))

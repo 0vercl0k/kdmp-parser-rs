@@ -123,7 +123,7 @@ impl<'parser, 'reader> Reader<'parser, 'reader> {
         };
 
         let pml4_base = self.aligned_dtb();
-        let pml4e_gpa = Gpa::new(pml4_base.u64() + gva.pml4e_offset());
+        let pml4e_gpa = pml4_base + gva.pml4e_offset();
         let pml4e = read_pxe(pml4e_gpa, PxeKind::Pml4e)?;
         if !pml4e.present() {
             return Err(PageReadError::NotPresent {
@@ -133,8 +133,7 @@ impl<'parser, 'reader> Reader<'parser, 'reader> {
             .into());
         }
 
-        let pdpt_base = pml4e.pfn.gpa();
-        let pdpte_gpa = Gpa::new(pdpt_base.u64() + gva.pdpe_offset());
+        let pdpte_gpa = pml4e.pfn.gpa_with_offset(gva.pdpe_offset());
         let pdpte = read_pxe(pdpte_gpa, PxeKind::Pdpte)?;
         if !pdpte.present() {
             return Err(PageReadError::NotPresent {
@@ -147,12 +146,11 @@ impl<'parser, 'reader> Reader<'parser, 'reader> {
         // huge pages:
         // 7 (PS) - Page size; must be 1 (otherwise, this entry references a
         // page directory; see Table 4-1.
-        let pd_base = pdpte.pfn.gpa();
         if pdpte.large_page() {
             return Ok(Translation::huge_page(&[pml4e, pdpte], gva));
         }
 
-        let pde_gpa = Gpa::new(pd_base.u64() + gva.pde_offset());
+        let pde_gpa = pdpte.pfn.gpa_with_offset(gva.pde_offset());
         let pde = read_pxe(pde_gpa, PxeKind::Pde)?;
         if !pde.present() {
             return Err(PageReadError::NotPresent {
@@ -165,12 +163,11 @@ impl<'parser, 'reader> Reader<'parser, 'reader> {
         // large pages:
         // 7 (PS) - Page size; must be 1 (otherwise, this entry references a
         // page table; see Table 4-18.
-        let pt_base = pde.pfn.gpa();
         if pde.large_page() {
             return Ok(Translation::large_page(&[pml4e, pdpte, pde], gva));
         }
 
-        let pte_gpa = Gpa::new(pt_base.u64() + gva.pte_offset());
+        let pte_gpa = pde.pfn.gpa_with_offset(gva.pte_offset());
         let pte = read_pxe(pte_gpa, PxeKind::Pte)?;
         if !pte.present() {
             // We'll allow reading from a transition PTE, so return an error

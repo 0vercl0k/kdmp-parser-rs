@@ -188,10 +188,9 @@ pub(crate) fn try_extract_user_modules(
 ) -> Result<Option<ModuleMap>> {
     // Get the current _KTHREAD..
     let kthread_addr = prcb_addr
-        .u64()
         .checked_add(kd_debugger_data_block.offset_prcb_current_thread.into())
         .ok_or(Error::InvalidData("overflow w/ offset prcb current thread"))?;
-    let Some(kthread_addr) = reader.try_read_struct::<u64>(kthread_addr.into())? else {
+    let Some(kthread_addr) = reader.try_read_struct::<u64>(kthread_addr)? else {
         return Ok(None);
     };
 
