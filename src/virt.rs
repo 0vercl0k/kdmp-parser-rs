@@ -229,11 +229,17 @@ impl<'parser, 'reader> Reader<'parser, 'reader> {
                     reason: PageReadError::NotInDump { gva: None, gpa },
                     ..
                 }) => {
-                    // Augment `NotInDump` with the `gva` as
-                    // `phys::Reader::read_exact` doesn't know
-                    // anything about it.
+                    // Augment [`PageReadError::NotInDump`] with the `gva` as
+                    // `phys::Reader::read_exact` doesn't know anything about
+                    // it.
+                    // Don't forget to actually calculate the `gva` that caused
+                    // the read failure.
+                    let missing_gva = addr
+                        .checked_add(u64::try_from(actual_amount).unwrap())
+                        .ok_or(Error::InvalidData("gva overflow"))?;
+
                     let reason = PageReadError::NotInDump {
-                        gva: Some((addr, None)),
+                        gva: Some((missing_gva, None)),
                         gpa,
                     };
 
