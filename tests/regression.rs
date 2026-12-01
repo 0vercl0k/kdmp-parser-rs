@@ -1413,12 +1413,8 @@ fn page_table_io_error_is_not_a_hole() {
     let SeekFrom::Start(pml4e_offset) = parser.phys_reader().translate(pml4e_gpa).unwrap() else {
         panic!("expected PML4e file offset");
     };
+
     fail_at.set(Some(pml4e_offset));
-    eprintln!(
-        "dtb: {:#x?} / {:#x?} / offset {pml4e_offset:#x?}",
-        virt_reader.dtb(),
-        parser.headers().directory_table_base
-    );
 
     assert_matches!(
         virt_reader.try_translate(gva),
