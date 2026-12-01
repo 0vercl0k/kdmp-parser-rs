@@ -191,16 +191,15 @@ fn main() -> Result<()> {
                 virt_reader.read(Gva::new(addr), &mut buffer)
             } else {
                 phys_reader.read(Gpa::new(addr), &mut buffer)
-            };
-
-            if let Ok(amount) = amount {
-                hexdump(addr, &buffer[..amount], args.len);
-            } else {
-                println!(
-                    "There is no {} memory available at {addr:#x}",
-                    if args.virt { "virtual" } else { "physical" }
-                );
             }
+            .with_context(|| {
+                format!(
+                    "failed to read {} memory at {addr:#x}",
+                    if args.virt { "virtual" } else { "physical" }
+                )
+            })?;
+
+            hexdump(addr, &buffer[..amount], args.len);
         }
     }
 
