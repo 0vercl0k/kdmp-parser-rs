@@ -1381,7 +1381,6 @@ fn page_table_io_error_is_not_a_hole() {
 
     impl Read for FaultyReader<'_> {
         fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-            eprintln!("{:#x?} / {:#x?}", self.inner.stream_position()?, buf.len());
             match self.fail_at.get() {
                 Some(offset) if self.inner.stream_position()? == offset => {
                     Err(io::ErrorKind::UnexpectedEof.into())
