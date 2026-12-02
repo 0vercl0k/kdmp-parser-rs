@@ -631,7 +631,7 @@ fn bug_10() {
     //     SessionId: 1  Cid: 0d24    Peb: 3a8dcfb000  ParentCid: 02b4
     //     DirBase: 0ea00002  ObjectTable: ffffd106e2336a80  HandleCount: 201.
     //     Image: RuntimeBroker.exe
-    // kd> .process /p ffffc00c5120d580; !peb 3a8dcfb000
+    // kd> .process /p ffffc00c5120d580
     // kd> db 0x15cc6603908
     // 0000015c`c6603908  43 00 3a 00 5c 00 57 00-69 00 6e 00 64 00 6f 00  C.:.\.W.i.n.d.o.
     // 0000015c`c6603918  77 00 73 00 5c 00 53 00-79 00 73 00 74 00 65 00  w.s.\.S.y.s.t.e.
