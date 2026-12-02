@@ -221,8 +221,11 @@ impl<'parser, 'reader> Reader<'parser, 'reader> {
             let slice = &mut buf[total_read..total_read + amount_wanted];
 
             // Read the physical memory!
-            let gpa = translation.gpa();
-            match self.parser.phys_reader().read_exact(gpa, slice) {
+            match self
+                .parser
+                .phys_reader()
+                .read_exact(translation.gpa(), slice)
+            {
                 Ok(()) => {}
                 Err(Error::PartialRead {
                     actual_amount,
@@ -236,7 +239,7 @@ impl<'parser, 'reader> Reader<'parser, 'reader> {
                     // the read failure.
                     let missing_gva = addr
                         .checked_add(u64::try_from(actual_amount).unwrap())
-                        .ok_or(Error::InvalidData("gva overflow"))?;
+                        .ok_or(Error::InvalidData("missing gva overflow"))?;
 
                     let reason = PageReadError::NotInDump {
                         gva: Some((missing_gva, None)),

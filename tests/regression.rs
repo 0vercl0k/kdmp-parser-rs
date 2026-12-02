@@ -12,12 +12,14 @@ use kdmp_parser::error::Error::InvalidData;
 use kdmp_parser::error::{Error, PageReadError, PxeKind};
 use kdmp_parser::gxa::{Gpa, Gva};
 use kdmp_parser::parse::KernelDumpParser;
+use kdmp_parser::pxe::{Pfn, Pxe};
 use kdmp_parser::structs::{
     BMPHEADER64_EXPECTED_SIGNATURE, BMPHEADER64_EXPECTED_VALID_DUMP, BmpHeader64, DumpType,
     Header64, KernelRdmpHeader64, PageKind, PfnRange, PhysmemDesc, PhysmemRun, Pod,
     RDMP_HEADER64_EXPECTED_MARKER, RDMP_HEADER64_EXPECTED_SIGNATURE,
     RDMP_HEADER64_EXPECTED_VALID_DUMP, RdmpHeader64,
 };
+use kdmp_parser::virt::Translation;
 use serde::Deserialize;
 
 /// Convert an hexadecimal encoded integer string into a `u64`.
@@ -1423,5 +1425,99 @@ fn page_table_io_error_is_not_a_hole() {
     assert_matches!(
         virt_reader.read(gva, &mut byte),
         Err(Error::Io(e)) if e.kind() == io::ErrorKind::UnexpectedEof
+    );
+}
+
+#[test]
+fn partial_virt_large_page_reports_missing_address() {
+    struct PdeOverride<'cell> {
+        file: File,
+        patch: &'cell Cell<Option<(u64, [u8; 8])>>,
+    }
+
+    impl Read for PdeOverride<'_> {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            if let Some((offset, bytes)) = self.patch.get()
+                && buf.len() == bytes.len()
+                && self.file.stream_position()? == offset
+            {
+                self.file.read_exact(buf)?;
+                buf.copy_from_slice(&bytes);
+                return Ok(bytes.len());
+            }
+            self.file.read(buf)
+        }
+    }
+
+    impl Seek for PdeOverride<'_> {
+        fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
+            self.file.seek(pos)
+        }
+    }
+
+    let patch = Cell::new(None);
+    let parser = KernelDumpParser::with_reader(PdeOverride {
+        file: File::open(WOW64_DUMP_PATH.as_path()).unwrap(),
+        patch: &patch,
+    })
+    .unwrap();
+
+    // To trigger what used to be a bug we need to read from a large page so
+    // that the virt reader layer asks the phys reader layer to read more than a
+    // 4K page at once. Then, we need to make a read across two pages physical
+    // pages to create a partial read so that the virt layer needs to properly
+    // compute the GVA that failed.
+    //
+    // Here is a physical page followed by a "hole".
+    //
+    // ```text
+    // kd> !db 0x14ff0 l10
+    // #   14ff0 00 00 00 00 00 00 00 00-00 00 00 00 00 00 00 00 ................
+    // kd> !db 0x15000 l1
+    // Physical memory read at 15000 failed
+    // ```
+    //
+    // So to be able to hit those pages from the virtual space, we'll take an
+    // existing large page, let's say 0xfffff80122800000, and remap it so that
+    // it points to the pfn 0. Now because large page are 2MB long, it'll cover
+    // from GPA:0 to GPA:0x200000 which means we'll be able to hit the hole from
+    // above by reading 0xfffff80122814ff0.
+    //
+    // ```text
+    // 32.1: kd> !pte fffff801`22800000
+    //                                            VA fffff80122800000
+    // PXE at FFFFF5FAFD7EBF80    PPE at FFFFF5FAFD7F0020    PDE at FFFFF5FAFE0048A0    PTE at FFFFF5FC00914000
+    // contains 0000000002709063  contains 000000000270A063  contains 8A000000048001A1  contains 0000000000000000
+    // pfn 2709      ---DA--KWEV  pfn 270a      ---DA--KWEV  pfn 4800      -GL-A--KR-V  LARGE PAGE pfn 4800
+    // ```
+    //
+    // To remap it, we will just update the appropriate PDE at GPA:270a8a0.
+    let pde_gpa = Pfn::new(0x270a).gpa_with_offset(0x8A0);
+    let phys = parser.phys_reader();
+    let SeekFrom::Start(pde_offset) = phys.translate(pde_gpa).unwrap() else {
+        panic!("expected an absolute PDE file offset");
+    };
+
+    let mut pde = Pxe::from(phys.read_struct::<u64>(pde_gpa).unwrap());
+    pde.pfn = Pfn::new(0);
+    patch.set(Some((pde_offset, u64::from(pde).to_le_bytes())));
+
+    // Make sure the patch worked.
+    assert_matches!(parser.virt_reader().translate(0xffff_f801_2280_0000.into()), Ok(Translation {
+        pfn, ..}) if pfn == pde.pfn);
+
+    let mut buf = [0; 32];
+    assert_matches!(
+        parser
+            .virt_reader()
+            .read_exact(Gva::new(0xffff_f801_2281_4ff0), &mut buf),
+        Err(Error::PartialRead {
+            expected_amount: 32,
+            actual_amount: 16,
+            reason: PageReadError::NotInDump {
+                gva: Some((gva, None)),
+                gpa,
+            },
+        }) if gva == Gva::new(0xffff_f801_2281_5000) && gpa == Gpa::new(0x15_000)
     );
 }
