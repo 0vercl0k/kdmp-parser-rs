@@ -7,7 +7,6 @@ use std::mem::MaybeUninit;
 use crate::error::{Error, PageReadError, PxeKind, Result};
 use crate::gxa::{Gpa, Gva, Gxa};
 use crate::parse::KernelDumpParser;
-use crate::phys;
 use crate::pxe::{Pfn, Pxe};
 use crate::structs::{PageKind, Pod};
 
@@ -87,42 +86,44 @@ pub(crate) fn ignore_non_fatal<T>(r: Result<T>) -> Result<Option<T>> {
 }
 
 /// A reader lets you translate & read virtual memory from a dump file.
-pub struct Reader<'parser> {
-    parser: &'parser KernelDumpParser,
+pub struct Reader<'parser, 'reader> {
+    parser: &'parser KernelDumpParser<'reader>,
     dtb: Gpa,
 }
 
-impl<'parser> Reader<'parser> {
-    pub fn new(parser: &'parser KernelDumpParser) -> Self {
+impl<'parser, 'reader> Reader<'parser, 'reader> {
+    pub fn new(parser: &'parser KernelDumpParser<'reader>) -> Self {
         Self::with_dtb(parser, Gpa::new(parser.headers().directory_table_base))
     }
 
-    pub fn with_dtb(parser: &'parser KernelDumpParser, dtb: Gpa) -> Self {
+    pub fn with_dtb(parser: &'parser KernelDumpParser<'reader>, dtb: Gpa) -> Self {
         Self { parser, dtb }
     }
 
     /// Translate a [`Gva`] into a [`Gpa`].
     #[expect(clippy::similar_names)]
     pub fn translate(&self, gva: Gva) -> Result<Translation> {
-        let read_pxe = |gpa: Gpa, pxe: PxeKind| -> Result<Pxe> {
-            let r = phys::Reader::new(self.parser);
-            let Ok(pxe) = r.read_struct::<u64>(gpa).map(Pxe::from) else {
+        let read_pxe = |gpa: Gpa, pxe_kind: PxeKind| -> Result<Pxe> {
+            let reader = self.parser.phys_reader();
+            match reader.read_struct::<u64>(gpa) {
+                Ok(pxe) => Ok(pxe.into()),
                 // If the physical page isn't in the dump, enrich the error by
                 // adding the gva that was getting translated as
                 // well as the pxe level we were at.
-                return Err(PageReadError::NotInDump {
-                    gva: Some((gva, Some(pxe))),
+                Err(Error::PartialRead {
+                    reason: PageReadError::NotInDump { gva: None, gpa },
+                    ..
+                }) => Err(PageReadError::NotInDump {
+                    gva: Some((gva, Some(pxe_kind))),
                     gpa,
                 }
-                .into());
-            };
-
-            Ok(pxe)
+                .into()),
+                Err(err) => Err(err),
+            }
         };
 
-        // Aligning in case PCID bits are set (bits 11:0)
-        let pml4_base = self.dtb.page_align();
-        let pml4e_gpa = Gpa::new(pml4_base.u64() + (gva.pml4e_idx() * 8));
+        let pml4_base = self.aligned_dtb();
+        let pml4e_gpa = pml4_base + gva.pml4e_offset();
         let pml4e = read_pxe(pml4e_gpa, PxeKind::Pml4e)?;
         if !pml4e.present() {
             return Err(PageReadError::NotPresent {
@@ -132,8 +133,7 @@ impl<'parser> Reader<'parser> {
             .into());
         }
 
-        let pdpt_base = pml4e.pfn.gpa();
-        let pdpte_gpa = Gpa::new(pdpt_base.u64() + (gva.pdpe_idx() * 8));
+        let pdpte_gpa = pml4e.pfn.gpa_with_offset(gva.pdpe_offset());
         let pdpte = read_pxe(pdpte_gpa, PxeKind::Pdpte)?;
         if !pdpte.present() {
             return Err(PageReadError::NotPresent {
@@ -146,12 +146,11 @@ impl<'parser> Reader<'parser> {
         // huge pages:
         // 7 (PS) - Page size; must be 1 (otherwise, this entry references a
         // page directory; see Table 4-1.
-        let pd_base = pdpte.pfn.gpa();
         if pdpte.large_page() {
             return Ok(Translation::huge_page(&[pml4e, pdpte], gva));
         }
 
-        let pde_gpa = Gpa::new(pd_base.u64() + (gva.pde_idx() * 8));
+        let pde_gpa = pdpte.pfn.gpa_with_offset(gva.pde_offset());
         let pde = read_pxe(pde_gpa, PxeKind::Pde)?;
         if !pde.present() {
             return Err(PageReadError::NotPresent {
@@ -164,12 +163,11 @@ impl<'parser> Reader<'parser> {
         // large pages:
         // 7 (PS) - Page size; must be 1 (otherwise, this entry references a
         // page table; see Table 4-18.
-        let pt_base = pde.pfn.gpa();
         if pde.large_page() {
             return Ok(Translation::large_page(&[pml4e, pdpte, pde], gva));
         }
 
-        let pte_gpa = Gpa::new(pt_base.u64() + (gva.pte_idx() * 8));
+        let pte_gpa = pde.pfn.gpa_with_offset(gva.pte_offset());
         let pte = read_pxe(pte_gpa, PxeKind::Pte)?;
         if !pte.present() {
             // We'll allow reading from a transition PTE, so return an error
@@ -223,19 +221,28 @@ impl<'parser> Reader<'parser> {
             let slice = &mut buf[total_read..total_read + amount_wanted];
 
             // Read the physical memory!
-            let gpa = translation.gpa();
-            match phys::Reader::new(self.parser).read_exact(gpa, slice) {
+            match self
+                .parser
+                .phys_reader()
+                .read_exact(translation.gpa(), slice)
+            {
                 Ok(()) => {}
                 Err(Error::PartialRead {
                     actual_amount,
                     reason: PageReadError::NotInDump { gva: None, gpa },
                     ..
                 }) => {
-                    // Augment `NotInDump` with the `gva` as
-                    // `phys::Reader::read_exact` doesn't know
-                    // anything about it.
+                    // Augment [`PageReadError::NotInDump`] with the `gva` as
+                    // `phys::Reader::read_exact` doesn't know anything about
+                    // it.
+                    // Don't forget to actually calculate the `gva` that caused
+                    // the read failure.
+                    let missing_gva = addr
+                        .checked_add(u64::try_from(actual_amount).unwrap())
+                        .ok_or(Error::InvalidData("missing gva overflow"))?;
+
                     let reason = PageReadError::NotInDump {
-                        gva: Some((addr, None)),
+                        gva: Some((missing_gva, None)),
                         gpa,
                     };
 
@@ -260,7 +267,19 @@ impl<'parser> Reader<'parser> {
             total_read += amount_wanted;
             amount_left -= amount_wanted;
             // We have more work to do, so let's move to the next page.
-            addr = addr.next_aligned_page();
+            let amount_wanted =
+                u64::try_from(amount_wanted).map_err(|_| Error::InvalidData("truncation virt"))?;
+
+            // Break if we're done. This is done prior to moving the address
+            // forward to not transform a read of 1 byte at
+            // `0xffff_ffff_ffff_ffff` into an overflow error for example.
+            if amount_left == 0 {
+                break;
+            }
+
+            addr = addr
+                .checked_add(amount_wanted)
+                .ok_or(Error::InvalidData("gva overflow"))?;
         }
 
         // Yay, we read as much bytes as the user wanted!
@@ -305,5 +324,18 @@ impl<'parser> Reader<'parser> {
     /// Try to read a `T` from virtual memory.
     pub fn try_read_struct<T: Pod>(&self, gva: Gva) -> Result<Option<T>> {
         ignore_non_fatal(self.read_struct(gva))
+    }
+
+    /// Get the directory table base used by the reader.
+    #[must_use]
+    pub fn dtb(&self) -> Gpa {
+        self.dtb
+    }
+
+    /// Get the directory table base & align it to strip the potential PCID bits
+    /// (bits 11:0).
+    #[must_use]
+    pub fn aligned_dtb(&self) -> Gpa {
+        self.dtb().page_align()
     }
 }

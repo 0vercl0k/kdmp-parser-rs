@@ -10,7 +10,6 @@ use clap::{Parser, ValueEnum};
 use kdmp_parser::gxa::{Gpa, Gva, Gxa};
 use kdmp_parser::map::MappedFileReader;
 use kdmp_parser::parse::KernelDumpParser;
-use kdmp_parser::{phys, virt};
 
 #[derive(Debug, Default, Clone, Copy, ValueEnum)]
 enum ReaderMode {
@@ -176,9 +175,8 @@ fn main() -> Result<()> {
     if let Some(addr) = args.mem {
         let mut buffer = vec![0; args.len];
         let addr = to_hex(&addr)?;
-        let phys_reader = phys::Reader::new(&parser);
-        let virt_reader = virt::Reader::with_dtb(
-            &parser,
+        let phys_reader = parser.phys_reader();
+        let virt_reader = parser.virt_reader_with_dtb(
             args.dtb
                 .unwrap_or(Gpa::new(parser.headers().directory_table_base)),
         );
@@ -193,16 +191,15 @@ fn main() -> Result<()> {
                 virt_reader.read(Gva::new(addr), &mut buffer)
             } else {
                 phys_reader.read(Gpa::new(addr), &mut buffer)
-            };
-
-            if let Ok(amount) = amount {
-                hexdump(addr, &buffer[..amount], args.len);
-            } else {
-                println!(
-                    "There is no {} memory available at {addr:#x}",
-                    if args.virt { "virtual" } else { "physical" }
-                );
             }
+            .with_context(|| {
+                format!(
+                    "failed to read {} memory at {addr:#x}",
+                    if args.virt { "virtual" } else { "physical" }
+                )
+            })?;
+
+            hexdump(addr, &buffer[..amount], args.len);
         }
     }
 
